@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paid Social Seasonality</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#14181f; --ink-2:#5b6472; --ink-3:#8d97a5;
+    --line:#e4e7ec; --line-2:#eef0f4;
+    --y24:#8d97a5; --y25:#2f6fd0; --y26:#00a06b;
+    --accent:#2f6fd0; --warn-bg:#fff8e6; --warn-ink:#7a5a00; --warn-line:#f0d894;
+    --chip:#eef1f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0e1116; --panel:#161b22; --ink:#e8ebf0; --ink-2:#a3adbb; --ink-3:#6e7a8a;
+      --line:#262d38; --line-2:#1e242d;
+      --y24:#6e7a8a; --y25:#5a9bf5; --y26:#2fd39a;
+      --accent:#5a9bf5; --warn-bg:#2a2312; --warn-ink:#e5c976; --warn-line:#4a3d16;
+      --chip:#1e242d;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e1116; --panel:#161b22; --ink:#e8ebf0; --ink-2:#a3adbb; --ink-3:#6e7a8a;
+    --line:#262d38; --line-2:#1e242d;
+    --y24:#6e7a8a; --y25:#5a9bf5; --y26:#2fd39a;
+    --accent:#5a9bf5; --warn-bg:#2a2312; --warn-ink:#e5c976; --warn-line:#4a3d16;
+    --chip:#1e242d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px; margin:0 auto; padding:36px 24px 72px}
+  header{margin-bottom:26px}
+  h1{font-size:27px; line-height:1.2; margin:0 0 8px; letter-spacing:-.02em}
+  .sub{color:var(--ink-2); font-size:14.5px; margin:0; max-width:70ch}
+
+  .note{
+    background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink);
+    border-radius:10px; padding:12px 15px; font-size:13.5px; margin:20px 0 0; line-height:1.5;
+  }
+  .note b{font-weight:650}
+
+  .controls{
+    display:flex; flex-wrap:wrap; gap:22px; align-items:flex-end;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; margin:24px 0 22px;
+  }
+  .ctl{display:flex; flex-direction:column; gap:7px}
+  .ctl > span{font-size:11px; font-weight:650; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3)}
+  .seg{display:flex; background:var(--chip); border-radius:8px; padding:3px; gap:2px}
+  .seg button{
+    border:0; background:transparent; color:var(--ink-2); cursor:pointer;
+    font:inherit; font-size:13.5px; padding:6px 13px; border-radius:6px; white-space:nowrap;
+    transition:background .12s, color .12s;
+  }
+  .seg button:hover{color:var(--ink)}
+  .seg button[aria-pressed="true"]{background:var(--panel); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.09)}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:18px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 16px 10px}
+  .card h3{margin:0 0 2px; font-size:15px; letter-spacing:-.01em}
+  .card .meta{margin:0 0 12px; font-size:12.5px; color:var(--ink-3)}
+  .cvs{position:relative; height:236px}
+
+  h2{font-size:18px; margin:38px 0 6px; letter-spacing:-.015em}
+  .lede{color:var(--ink-2); font-size:14px; margin:0 0 18px; max-width:78ch}
+
+  .findings{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px}
+  .f{background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:10px; padding:14px 16px}
+  .f h4{margin:0 0 5px; font-size:13.5px}
+  .f p{margin:0; font-size:13.5px; color:var(--ink-2); line-height:1.5}
+
+  details{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-top:18px}
+  details summary{cursor:pointer; font-weight:600; font-size:14px; outline:none}
+  details[open] summary{margin-bottom:14px}
+  .scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; font-size:12.5px; min-width:100%}
+  th,td{padding:6px 11px; text-align:right; border-bottom:1px solid var(--line-2); white-space:nowrap}
+  th{color:var(--ink-3); font-weight:600; font-size:11px; letter-spacing:.05em; text-transform:uppercase; position:sticky; top:0; background:var(--panel)}
+  td:first-child,th:first-child{text-align:left; font-variant-numeric:tabular-nums}
+  td{font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:var(--line-2)}
+  .dim{color:var(--ink-3)}
+
+  ul.caveats{margin:10px 0 0; padding-left:20px; font-size:13.5px; color:var(--ink-2); line-height:1.65}
+  ul.caveats li{margin-bottom:7px}
+  footer{margin-top:40px; padding-top:18px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Paid Social Seasonality — Meta &amp; LinkedIn, 2024&ndash;2026</h1>
+  <p class="sub">Monthly performance by market, one line per year, so a recurring shape is visible independent of how budgets changed year to year. Meta account 112912141 &middot; LinkedIn account 507153119.</p>
+  <div class="note">
+    <b>Read this first.</b> 2026 covers Jan&ndash;Aug 26 only, so the last point on every green line is a partial month. Meta conversion tracking has genuine gaps (Jan 2025, Jul 2026 record zero signups against live spend) &mdash; those dips are instrumentation, not demand. Spend and impressions are clean throughout; use them for the seasonality story and treat conversions as directional.
+  </div>
+</header>
+
+<div class="controls">
+  <div class="ctl">
+    <span>Platform</span>
+    <div class="seg" id="seg-plat">
+      <button data-v="combined" aria-pressed="true">Combined</button>
+      <button data-v="meta" aria-pressed="false">Meta</button>
+      <button data-v="li" aria-pressed="false">LinkedIn</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <span>Metric</span>
+    <div class="seg" id="seg-metric">
+      <button data-v="spend" aria-pressed="true">Spend</button>
+      <button data-v="conv" aria-pressed="false">Conversions</button>
+      <button data-v="cpa" aria-pressed="false">Cost / conversion</button>
+      <button data-v="impr" aria-pressed="false">Impressions</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <span>Scale</span>
+    <div class="seg" id="seg-scale">
+      <button data-v="abs" aria-pressed="true">Absolute</button>
+      <button data-v="idx" aria-pressed="false">Seasonality index</button>
+    </div>
+  </div>
+</div>
+
+<div class="grid" id="grid">
+  <div class="card"><h3>United States</h3><p class="meta" id="m-US">&nbsp;</p><div class="cvs"><canvas id="c-US"></canvas></div></div>
+  <div class="card"><h3>United Kingdom</h3><p class="meta" id="m-UK">&nbsp;</p><div class="cvs"><canvas id="c-UK"></canvas></div></div>
+  <div class="card"><h3>Canada</h3><p class="meta" id="m-CA">&nbsp;</p><div class="cvs"><canvas id="c-CA"></canvas></div></div>
+</div>
+
+<h2>What the shape says</h2>
+<p class="lede">The seasonality index view is the one to bring to an exec conversation: it divides each month by that year&rsquo;s monthly average, so a repeating peak shows up as a peak in every year rather than being masked by budget growth.</p>
+<div class="findings" id="findings"></div>
+
+<h2>Data quality &mdash; what an exec should know before quoting these numbers</h2>
+<ul class="caveats">
+  <li><b>2023 is excluded.</b> Meta Ads Manager retains reporting only back to 26 Jul 2023, so a full 2023 line was not obtainable. Charts start Jan 2024.</li>
+  <li><b>2026 is a partial year</b> (Jan&nbsp;1&nbsp;&ndash;&nbsp;Aug&nbsp;26). August is a 26-day month in this data and will read low on every absolute chart.</li>
+  <li><b>Conversion definitions differ by platform.</b> Meta counts the <i>Core Free Signup</i> pixel event; LinkedIn counts platform-attributed website conversions. They are not the same event, so the Combined conversion and cost-per-conversion lines are indicative of direction, not a clean sum. Compare platforms separately when the number matters.</li>
+  <li><b>Meta conversion tracking gaps.</b> Jan 2025 and Jul 2026 report zero Core Free Signups against six-figure spend, and Dec 2024 &ndash; Feb 2025 report an order of magnitude fewer than surrounding months. These are almost certainly pixel/tracking breaks; they are rendered as gaps or flagged rather than smoothed.</li>
+  <li><b>Country attribution differs by platform.</b> Meta figures use the platform&rsquo;s own delivery-country breakdown. LinkedIn does not expose a geo breakdown, so market is derived from the ad-set naming convention (the <code>_US_</code> / <code>_UK_</code> / <code>_CA_</code> token): 141 US, 26 UK, 35 CA ad sets. Regional and global LinkedIn ad sets carry no country token and are therefore excluded &mdash; LinkedIn market totals here sum to less than the full account.</li>
+  <li><b>Meta had no UK or CA delivery in Jan&ndash;Mar 2024</b>, and LinkedIn UK started in May 2024. Those zeros are real, not missing data.</li>
+</ul>
+
+<details>
+  <summary>Full monthly data</summary>
+  <div class="scroll"><table id="tbl"></table></div>
+</details>
+
+<footer>
+  Pulled 26 Aug 2026 from Meta Ads Manager (country &times; month breakdown) and LinkedIn Campaign Manager (monthly performance, ad-set naming used for market). Spend in USD.
+</footer>
+
+</div>
+
+<script>
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const DATA = {
+  meta:{
+    US:{
+      spend:[29542.38,84848.84,174089.25,179581.94,97351.30,119197.75,35141.98,51245.33,79440.92,80920.01,50504.38,55073.12,
+            22606.94,80175.20,86121.17,49387.71,112732.61,143648.26,135948.31,141331.54,165996.17,371706.07,87879.18,331827.46,
+            225213.10,176442.27,255500.48,147271.86,167724.59,155378.71,191352.54,172023.99],
+      impr:[4760535,40285646,43246526,47805268,29661697,35229009,6421739,9396247,16591177,37605601,10834067,10533588,
+            2682345,24806348,11204788,14247912,17387381,19690974,27892236,27608994,35981196,51820556,14686328,53371508,
+            20946446,16207393,18783615,12613889,19834512,20994913,35120897,37008313],
+      conv:[130,825,994,929,697,596,1779,3337,4624,3961,3203,143,
+            null,726,4105,2071,4490,4764,3185,3442,4767,5459,3830,5693,
+            7358,9321,9539,10067,4190,808,null,549]
+    },
+    UK:{
+      spend:[0,0,0,23648.29,15940.98,26530.55,6242.89,18472.63,32242.31,16611.21,18003.85,18576.62,
+            3614.82,24851.38,34047.27,36332.38,47713.22,45077.54,20170.47,27510.54,25538.01,27856.91,29754.32,61782.55,
+            54064.38,48722.10,53160.63,28731.07,34884.42,23982.61,25398.43,22769.80],
+      impr:[0,0,0,5537704,4521293,12616438,961750,7208386,13207866,5600396,5363734,6892722,
+            1055678,15106779,15135037,13328834,14431382,17289815,5397209,13562759,12900200,8714454,5354334,13005362,
+            9619779,9662129,6722083,3909517,5633121,5855098,8243866,7498253],
+      conv:[null,null,null,141,98,161,395,450,846,879,873,42,
+            null,40,430,452,573,502,576,343,451,716,684,605,
+            873,1335,1118,1040,855,376,null,45]
+    },
+    CA:{
+      spend:[0,0,0,24954.29,17238.24,22705.09,14302.60,16813.34,37211.69,13939.15,14868.00,16383.60,
+            4118.57,26142.73,43294.94,46558.73,61056.88,59546.57,34944.08,31847.23,21598.01,47362.46,24674.79,27899.02,
+            47269.76,42154.81,45433.78,24061.65,18646.67,29519.62,43985.14,20793.30],
+      impr:[0,0,0,4761587,4071518,9162308,4176965,4200436,11441610,4116659,4227989,5236134,
+            1774276,16076283,18104353,19277358,22526973,22538460,31887947,24252238,14312208,25699167,7387577,7718558,
+            13634632,13381013,11301402,4373553,4297083,7467355,12710842,6499976],
+      conv:[1,null,null,203,151,231,593,634,1316,998,963,37,
+            null,177,1282,738,1029,1128,670,442,609,1228,1082,956,
+            1683,2081,2122,1349,1154,513,null,65]
+    }
+  },
+  li:{
+    US:{
+      spend:[0,167115.90,228495.32,287765.37,273909.69,152090.51,288312.16,545760.63,1108080.36,662946.57,613279.82,564040.95,
+            345593.48,398818.11,561893.97,482019.84,452683.49,448794.81,342953.72,449347.45,353643.90,317882.28,214029.40,524486.89,
+            291127.54,226186.68,391304.04,613307.75,632929.80,556901.95,338770.18,284485.54],
+      impr:[0,16072131,36219501,37700499,27006153,30690064,27335653,33874914,46220277,80352971,55795172,59700953,
+            40550653,39909204,69852080,72113773,50218799,55616186,55372248,60502546,36239663,41882264,24230454,42447480,
+            47912733,18316325,27952606,24760698,14899154,19924819,21899911,17963553],
+      conv:[0,3108,6757,8666,6441,5534,4115,4950,7138,13083,10448,13255,
+            13735,12739,14088,20988,8985,11279,8666,7679,7064,6783,3063,3453,
+            7551,5228,4410,5507,4945,3877,4964,3460]
+    },
+    UK:{
+      spend:[0,0,0,0,14308.77,37119.14,19810.04,16195.17,65603.26,120737.74,115546.15,144506.32,
+            66843.99,79548.05,98859.03,95035.85,108811.16,106022.72,98463.67,102174.38,98973.62,106786.18,92681.37,97617.28,
+            91906.55,79725.09,98092.88,67186.23,67389.07,65246.33,37803.94,40646.21],
+      impr:[0,0,0,0,3236352,8736571,3594464,2911131,3885241,9446622,8740303,11318750,
+            5652044,5851267,9104814,13299307,12996167,11707134,11984151,9892263,8750136,10432182,8805165,10172687,
+            11046129,5668124,6985840,10562858,4811267,2993421,2241528,2712664],
+      conv:[0,0,0,0,225,1320,251,210,275,953,818,1176,
+            750,723,1122,1746,1783,1321,1084,610,652,820,568,436,
+            911,728,602,840,826,424,406,320]
+    },
+    CA:{
+      spend:[0,4184.07,51861.64,51904.32,58048.14,21461.89,28571.74,36267.31,55069.64,100685.90,118026.41,139203.29,
+            72593.57,79096.95,88403.50,94410.44,109043.81,106054.59,104641.59,103152.13,99928.66,94294.82,91557.68,97106.87,
+            82388.11,78214.03,128058.43,90322.54,94918.21,99155.41,145463.86,109441.93],
+      impr:[0,118319,1362906,3475654,5146352,5786049,4954329,4489162,3861311,8991349,11555708,14702373,
+            9146628,8680027,11463270,17435183,18973926,16470250,15973622,15718748,16444028,14318393,13283221,15394444,
+            16019649,6629267,9185603,12649453,4986418,3506424,5300349,4250532],
+      conv:[0,4,177,560,1012,1322,432,396,612,1270,1845,2511,
+            2596,1896,1967,3365,2774,2504,1846,1494,1958,2010,1505,1184,
+            2023,1528,1365,1974,1445,766,1187,883]
+    }
+  }
+};
+
+const MARKETS = [["US","United States"],["UK","United Kingdom"],["CA","Canada"]];
+const YEARS = [
+  {y:2024, from:0,  len:12, color:"--y24", dash:[4,3]},
+  {y:2025, from:12, len:12, color:"--y25", dash:[]},
+  {y:2026, from:24, len:8,  color:"--y26", dash:[]}
+];
+
+let state = {plat:"combined", metric:"spend", scale:"abs"};
+const charts = {};
+
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+/* Build the 32-length series for a market under the current platform + metric.
+   Nulls propagate: if either platform is missing a conversion month, Combined is null. */
+function series(mkt){
+  const m = DATA.meta[mkt], l = DATA.li[mkt];
+  const key = state.metric === "cpa" ? "conv" : state.metric;
+
+  const pick = (src)=> src[key].slice();
+
+  if (state.metric === "cpa"){
+    const num = combineNum(m.spend, l.spend);
+    const den = combineNum(m.conv, l.conv, true);
+    return num.map((s,i)=> (den[i]==null || den[i]===0) ? null : s/den[i]);
+  }
+  if (state.plat === "meta") return pick(m);
+  if (state.plat === "li")   return pick(l);
+  return combineNum(pick(m), pick(l), key === "conv");
+}
+
+function combineNum(a,b,nullAware){
+  if (state.plat === "meta") return a.slice();
+  if (state.plat === "li")   return b.slice();
+  return a.map((v,i)=>{
+    const w = b[i];
+    if (nullAware && (v==null || w==null)) return null;
+    return (v||0) + (w||0);
+  });
+}
+
+/* Seasonality index: each month / that year's mean of available months * 100 */
+function toIndex(arr){
+  const out = arr.slice();
+  YEARS.forEach(({from,len})=>{
+    const slice = arr.slice(from, from+len).filter(v=>v!=null && !isNaN(v));
+    const mean = slice.length ? slice.reduce((s,v)=>s+v,0)/slice.length : 0;
+    for(let i=from;i<from+len;i++){
+      out[i] = (arr[i]==null || !mean) ? null : (arr[i]/mean)*100;
+    }
+  });
+  return out;
+}
+
+const fmtMoney = v => "$" + Math.round(v).toLocaleString();
+const fmtInt   = v => Math.round(v).toLocaleString();
+function fmtVal(v){
+  if (v==null) return "—";
+  if (state.scale === "idx") return Math.round(v) + "";
+  return fmtAbs(v);
+}
+/* absolute formatting regardless of the index toggle — used for the per-card subtitles */
+function fmtAbs(v){
+  if (v==null) return "—";
+  if (state.metric === "spend") return fmtMoney(v);
+  if (state.metric === "cpa")   return "$" + v.toFixed(2);
+  return fmtInt(v);
+}
+function axisTick(v){
+  if (state.scale === "idx") return v;
+  if (state.metric === "spend" || state.metric === "cpa"){
+    return v >= 1e6 ? "$"+(v/1e6).toFixed(1)+"M" : v >= 1000 ? "$"+Math.round(v/1000)+"k" : "$"+v;
+  }
+  return v >= 1e6 ? (v/1e6).toFixed(0)+"M" : v >= 1000 ? Math.round(v/1000)+"k" : v;
+}
+
+function render(){
+  MARKETS.forEach(([mkt])=>{
+    const raw = series(mkt);
+    const vals = state.scale === "idx" ? toIndex(raw) : raw;
+
+    const datasets = YEARS.map(({y,from,len,color,dash})=>{
+      const d = new Array(12).fill(null);
+      for(let i=0;i<len;i++) d[i] = vals[from+i];
+      const c = cssVar(color);
+      return {
+        label:String(y), data:d, borderColor:c, backgroundColor:c,
+        borderWidth: y===2026 ? 2.4 : 2, borderDash:dash,
+        pointRadius:2.4, pointHoverRadius:5, tension:.28, spanGaps:false
+      };
+    });
+
+    const cfg = {
+      type:"line",
+      data:{labels:MONTHS, datasets},
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        interaction:{mode:"index", intersect:false},
+        plugins:{
+          legend:{position:"bottom", labels:{boxWidth:18,boxHeight:2,usePointStyle:false,color:cssVar("--ink-2"),font:{size:11.5},padding:14}},
+          tooltip:{
+            backgroundColor:cssVar("--panel"), titleColor:cssVar("--ink"), bodyColor:cssVar("--ink-2"),
+            borderColor:cssVar("--line"), borderWidth:1, padding:10, displayColors:true, boxWidth:9, boxHeight:9,
+            callbacks:{ label:(ctx)=> ctx.dataset.label+": "+fmtVal(ctx.parsed.y) }
+          }
+        },
+        scales:{
+          x:{grid:{display:false}, border:{color:cssVar("--line")}, ticks:{color:cssVar("--ink-3"),font:{size:11}}},
+          y:{
+            beginAtZero: state.scale !== "idx",
+            grid:{color:cssVar("--line-2")}, border:{display:false},
+            ticks:{color:cssVar("--ink-3"),font:{size:11},callback:axisTick}
+          }
+        }
+      }
+    };
+
+    if (charts[mkt]) charts[mkt].destroy();
+    charts[mkt] = new Chart(document.getElementById("c-"+mkt), cfg);
+
+    // subtitle: 2026 YTD vs same window 2025
+    const ytd26 = sum(raw.slice(24,32)), ytd25 = sum(raw.slice(12,20));
+    const el = document.getElementById("m-"+mkt);
+    if (state.metric === "cpa"){
+      el.textContent = "Jan–Aug avg: " + (avg(raw.slice(24,32))!=null ? "$"+avg(raw.slice(24,32)).toFixed(2) : "—")
+        + " in 2026 vs " + (avg(raw.slice(12,20))!=null ? "$"+avg(raw.slice(12,20)).toFixed(2) : "—") + " in 2025";
+    } else {
+      const pct = ytd25 ? Math.round((ytd26/ytd25-1)*100) : null;
+      el.textContent = "Jan–Aug: " + fmtAbs(ytd26) + " in 2026 vs " + fmtAbs(ytd25) + " in 2025"
+        + (pct==null ? "" : "  (" + (pct>0?"+":"") + pct + "%)");
+    }
+  });
+  buildFindings();
+  buildTable();
+}
+function sum(a){ return a.reduce((s,v)=> s + (v==null?0:v), 0); }
+function avg(a){ const f=a.filter(v=>v!=null); return f.length? f.reduce((s,v)=>s+v,0)/f.length : null; }
+
+/* ---- findings: computed, not hard-coded ---- */
+function buildFindings(){
+  const host = document.getElementById("findings");
+  const cards = [];
+
+  MARKETS.forEach(([mkt,name])=>{
+    // average seasonality index per calendar month across years with data
+    const raw = series(mkt);
+    const idx = toIndex(raw);
+    const perMonth = MONTHS.map((_,mi)=>{
+      const vs = YEARS.map(({from,len})=> mi<len ? idx[from+mi] : null).filter(v=>v!=null && v>0);
+      return vs.length>=2 ? {mi, v: vs.reduce((s,x)=>s+x,0)/vs.length, n:vs.length} : null;
+    }).filter(Boolean);
+
+    if (!perMonth.length){ return; }
+    const hi = perMonth.reduce((a,b)=> b.v>a.v?b:a);
+    const lo = perMonth.reduce((a,b)=> b.v<a.v?b:a);
+    const spread = Math.round(hi.v - lo.v);
+    const label = {spend:"spend", conv:"conversions", cpa:"cost per conversion", impr:"impressions"}[state.metric];
+
+    cards.push(`<div class="f"><h4>${name}</h4><p>Across the years with data, <b>${MONTHS[hi.mi]}</b> runs
+      hottest for ${label} (index ${Math.round(hi.v)}) and <b>${MONTHS[lo.mi]}</b> coolest (index ${Math.round(lo.v)})
+      &mdash; a ${spread}-point spread around each year&rsquo;s own average.</p></div>`);
+  });
+
+  cards.push(`<div class="f"><h4>How to read the index</h4><p>100 = that year&rsquo;s average month. A month at 130 ran
+    30% above its own year&rsquo;s pace, whatever the absolute budget was. Months only count toward a peak or trough
+    when at least two years agree.</p></div>`);
+
+  host.innerHTML = cards.join("");
+}
+
+/* ---- table ---- */
+function buildTable(){
+  const t = document.getElementById("tbl");
+  const head = `<thead><tr><th>Month</th>
+    <th>US spend</th><th>US conv</th><th>US CPA</th>
+    <th>UK spend</th><th>UK conv</th><th>UK CPA</th>
+    <th>CA spend</th><th>CA conv</th><th>CA CPA</th></tr></thead>`;
+  const rows = [];
+  for(let i=0;i<32;i++){
+    const y = 2024 + Math.floor(i/12), m = MONTHS[i%12];
+    const cells = MARKETS.map(([mkt])=>{
+      const md=DATA.meta[mkt], ld=DATA.li[mkt];
+      const sp = (state.plat==="meta"? md.spend[i] : state.plat==="li"? ld.spend[i] : (md.spend[i]||0)+(ld.spend[i]||0));
+      let cv;
+      if (state.plat==="meta") cv = md.conv[i];
+      else if (state.plat==="li") cv = ld.conv[i];
+      else cv = (md.conv[i]==null||ld.conv[i]==null) ? null : md.conv[i]+ld.conv[i];
+      const cpa = (cv==null||cv===0) ? null : sp/cv;
+      return `<td>${sp?fmtMoney(sp):'<span class="dim">0</span>'}</td>`
+           + `<td>${cv==null?'<span class="dim">—</span>':fmtInt(cv)}</td>`
+           + `<td>${cpa==null?'<span class="dim">—</span>':"$"+cpa.toFixed(2)}</td>`;
+    }).join("");
+    rows.push(`<tr><td>${m} ${y}${i===31?' <span class="dim">(to 26th)</span>':''}</td>${cells}</tr>`);
+  }
+  t.innerHTML = head + "<tbody>" + rows.join("") + "</tbody>";
+}
+
+/* ---- controls ---- */
+function wire(id, key){
+  document.getElementById(id).addEventListener("click", e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    [...e.currentTarget.querySelectorAll("button")].forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+    state[key] = b.dataset.v;
+    render();
+  });
+}
+wire("seg-plat","plat"); wire("seg-metric","metric"); wire("seg-scale","scale");
+
+render();
+if (window.matchMedia) {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener && mq.addEventListener("change", render);
+}
+</script>
+</body>
+</html>
